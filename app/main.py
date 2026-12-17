@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.routes import router
+from app.auth import get_auth_secret_key
 from app.config import get_settings
 from app.db import create_database_engine, create_session_factory, initialize_database
 from app.errors import AppError
@@ -20,6 +21,7 @@ logger = logging.getLogger("app")
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    get_auth_secret_key()
     engine = None
     logger.info(
         "startup env=%s max_question_chars=%s api_timeout_seconds=%s",

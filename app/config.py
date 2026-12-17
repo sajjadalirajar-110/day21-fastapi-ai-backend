@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     max_question_chars: int = Field(default=1000, gt=0)
     api_timeout_seconds: int = Field(default=30, gt=0)
     database_url: str = "sqlite:///./data/app.db"
+    auth_secret_key: str = "dev-only-change-me-32-byte-secret"
+    auth_token_expire_minutes: int = Field(default=60, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=".env",

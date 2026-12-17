@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from fastapi import Request
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -36,6 +36,17 @@ def initialize_database(engine: Engine) -> None:
         Path(database_path).parent.mkdir(parents=True, exist_ok=True)
 
     Base.metadata.create_all(bind=engine)
+
+    if engine.url.drivername.startswith("sqlite"):
+        columns = {
+            column["name"]
+            for column in inspect(engine).get_columns("qa_records")
+        }
+        if "user_id" not in columns:
+            with engine.begin() as connection:
+                connection.exec_driver_sql(
+                    "ALTER TABLE qa_records ADD COLUMN user_id INTEGER",
+                )
 
 
 def get_db(request: Request) -> Iterator[Session]:

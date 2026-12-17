@@ -43,7 +43,28 @@ class QARecordResponse(BaseModel):
     prompt_tokens: int | None
     completion_tokens: int | None
     total_tokens: int | None
+    user_id: int | None
     created_at: datetime
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=255)
+    password: str = Field(min_length=1, max_length=4096)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class UserCount(BaseModel):
+    username: str
+    count: int
+
+
+class AdminStatsResponse(BaseModel):
+    total_records: int
+    per_user_counts: list[UserCount]
 
 
 class ErrorResponse(BaseModel):

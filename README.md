@@ -6,10 +6,15 @@ provider. It runs without API keys or network access.
 ## Endpoints
 
 - `GET /health` returns `{"status": "ok"}`.
+- `POST /auth/token` accepts `{"username": "...", "password": "..."}` and
+  returns a JWT bearer token.
 - `POST /ask` accepts `{"question": "What is FastAPI?"}` and returns an answer,
-  sources, model name, and usage information.
+  sources, model name, and usage information. It requires authentication.
 - `GET /history?limit=10` returns the most recent Q&A records, newest first.
-  `limit` accepts values from 1 through 100.
+  `limit` accepts values from 1 through 100. Normal users see only their own
+  records; admins can see all records.
+- `GET /admin/stats` returns total QA records and per-user counts. It requires
+  the `admin` role.
 
 The request is validated by Pydantic. Empty or whitespace-only questions and
 questions longer than `MAX_QUESTION_CHARS` are rejected with HTTP 422.
@@ -35,9 +40,46 @@ Set `DATABASE_URL` in `.env` to use another SQLite database:
 DATABASE_URL=sqlite:///./data/app.db
 ```
 
+## Authentication and roles
+
+The app uses PBKDF2-HMAC-SHA256 with a unique salt for passwords and signed
+HS256 JWTs for bearer authentication. The supported roles are `user` and
+`admin`.
+
+Authentication verifies identity. Authorization checks role permissions:
+`get_current_user` authenticates every protected route, while
+`require_role("admin")` authorizes the admin-only stats endpoint. FastAPI
+dependencies keep authentication and authorization out of route-handler
+business logic.
+
+Use the token returned by `/auth/token` as a bearer header:
+
+```text
+Authorization: Bearer <access-token>
+```
+
+Create users with the safe seed script. It reads credentials from environment
+variables and never stores a real password in source code:
+
+```powershell
+$env:SEED_USERNAME="dev-admin"
+$env:SEED_PASSWORD="<choose-a-strong-password>"
+$env:SEED_ROLE="admin"
+python -m app.seed_users
+
+$env:SEED_USERNAME="dev-user"
+$env:SEED_PASSWORD="<choose-a-different-password>"
+$env:SEED_ROLE="user"
+python -m app.seed_users
+```
+
+The script uses `DATABASE_URL` from `.env` or the default database. Re-running
+it for the same username updates that user's password hash and role.
+
 ## Test
 
 ```powershell
+python -m ruff check .
 python -m pytest -v
 ```
 
@@ -62,5 +104,10 @@ Copy `.env.example` to `.env` when you want to override defaults:
 - `APP_ENV=development`
 - `MAX_QUESTION_CHARS=1000`
 - `API_TIMEOUT_SECONDS=30`
+- `AUTH_SECRET_KEY=change-this-dev-secret-in-production`
+- `AUTH_TOKEN_EXPIRE_MINUTES=60`
 
-No secrets are needed by the offline implementation.
+`AUTH_SECRET_KEY` is the JWT signing secret. The app logs a warning when the
+development default is used. Set a long, random secret in production and keep
+it out of source control. Use HTTPS, rotate secrets when needed, and never log
+tokens or passwords.
