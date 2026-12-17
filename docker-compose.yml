@@ -1,0 +1,13 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: sqlite:///./data/app.db
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-change-this-dev-secret-in-production}
+    volumes:
+      - app-data:/app/data
+
+volumes:
+  app-data:

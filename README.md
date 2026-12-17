@@ -28,6 +28,34 @@ python -m uvicorn app.main:app --reload
 The app is available at `http://127.0.0.1:8000`. Open
 `http://127.0.0.1:8000/docs` for interactive API documentation.
 
+## Docker
+
+Build and run the API with Docker:
+
+```powershell
+docker build -t day21-fastapi-ai-backend .
+docker run --rm -p 8000:8000 `
+  -e AUTH_SECRET_KEY="<long-random-production-secret>" `
+  -e DATABASE_URL="sqlite:///./data/app.db" `
+  -v day21-data:/app/data `
+  day21-fastapi-ai-backend
+```
+
+For a minimal local container setup, Docker Compose uses the same SQLite path
+and a named volume:
+
+```powershell
+docker compose up --build
+```
+
+Set `AUTH_SECRET_KEY` in the shell before Compose to override the development
+placeholder:
+
+```powershell
+$env:AUTH_SECRET_KEY="<long-random-development-secret>"
+docker compose up --build
+```
+
 ## Database
 
 The app uses SQLite and SQLAlchemy. Tables are created automatically on
@@ -81,6 +109,7 @@ it for the same username updates that user's password hash and role.
 ```powershell
 python -m ruff check .
 python -m pytest -v
+python -m app.evaluation
 ```
 
 The tests use a temporary SQLite database and do not modify `data/app.db`.
@@ -129,6 +158,7 @@ Copy `.env.example` to `.env` when you want to override defaults:
 - `APP_ENV=development`
 - `MAX_QUESTION_CHARS=1000`
 - `API_TIMEOUT_SECONDS=30`
+- `DATABASE_URL=sqlite:///./data/app.db`
 - `AUTH_SECRET_KEY=change-this-dev-secret-in-production`
 - `AUTH_TOKEN_EXPIRE_MINUTES=60`
 
@@ -136,3 +166,22 @@ Copy `.env.example` to `.env` when you want to override defaults:
 development default is used. Set a long, random secret in production and keep
 it out of source control. Use HTTPS, rotate secrets when needed, and never log
 tokens or passwords.
+
+## CI
+
+The GitHub Actions workflow runs on pushes and pull requests targeting `main`.
+It uses Ubuntu and Python 3.12 to install `requirements.txt`, run Ruff, run
+the full pytest suite, and execute the deterministic offline evaluation.
+
+## Production Notes & Limitations
+
+- The default authentication secret is for development only. Production
+  deployments must inject a long, random `AUTH_SECRET_KEY` through a secret
+  manager and rotate it deliberately.
+- SQLite is suitable for local development and small single-instance
+  deployments. It is not a replacement for a managed database when multiple
+  instances, concurrent writes, replicas, backups, or high availability are
+  required.
+- Production should use a managed database and secret manager, apply HTTPS and
+  network controls, and add operational monitoring, backups, and restore
+  procedures.
