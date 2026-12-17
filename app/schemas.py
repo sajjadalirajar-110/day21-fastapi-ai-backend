@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.config import get_settings
 
@@ -29,6 +30,20 @@ class AskResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str
+
+
+class QARecordResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    question: str
+    answer: str
+    sources: list[str]
+    model: str
+    prompt_tokens: int | None
+    completion_tokens: int | None
+    total_tokens: int | None
+    created_at: datetime
 
 
 class ErrorResponse(BaseModel):

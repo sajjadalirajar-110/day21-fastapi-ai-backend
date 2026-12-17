@@ -5,9 +5,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.routes import router
 from app.config import get_settings
+from app.db import create_database_engine, create_session_factory, initialize_database
 from app.errors import AppError
 from app.schemas import ErrorResponse
 from app.services.qa_service import OfflineQAProvider
@@ -18,13 +20,26 @@ logger = logging.getLogger("app")
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    engine = None
     logger.info(
         "startup env=%s max_question_chars=%s api_timeout_seconds=%s",
         settings.app_env,
         settings.max_question_chars,
         settings.api_timeout_seconds,
     )
-    yield
+    try:
+        engine = create_database_engine(settings.database_url)
+        app.state.db_session_factory = create_session_factory(engine)
+        initialize_database(engine)
+    except (OSError, SQLAlchemyError):
+        logger.exception("Database startup failed")
+        app.state.db_session_factory = None
+
+    try:
+        yield
+    finally:
+        if engine is not None:
+            engine.dispose()
 
 
 app = FastAPI(
