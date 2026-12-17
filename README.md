@@ -85,6 +85,31 @@ python -m pytest -v
 
 The tests use a temporary SQLite database and do not modify `data/app.db`.
 
+## Observability & Evaluation
+
+Every HTTP request receives a UUID request ID. The response includes it in the
+`X-Request-ID` header, and error response bodies include the same ID in their
+`request_id` field. This correlation ID makes it possible to connect a client
+error, application log, and downstream trace without guessing which request
+failed.
+
+The request middleware logs one structured line containing the method, path,
+status code, duration in milliseconds, and request ID. It never logs
+Authorization headers, passwords, tokens, or full question/answer content.
+Only safe metadata, such as a question length when available, may be added.
+Logging failures are isolated so that observability does not turn a valid
+request into a failed one.
+
+Run the deterministic offline QA evaluation with:
+
+```powershell
+python -m app.evaluation
+```
+
+The evaluator uses `OfflineQAProvider` and the bundled sample questions; it
+does not require a network connection or API key. It reports the number of
+source-document keyword matches and the pass rate.
+
 ## Offline behavior
 
 `OfflineQAProvider` returns deterministic answers for these sample questions:

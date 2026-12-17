@@ -2,7 +2,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
@@ -12,6 +12,7 @@ from app.auth import get_auth_secret_key
 from app.config import get_settings
 from app.db import create_database_engine, create_session_factory, initialize_database
 from app.errors import AppError
+from app.middleware import RequestObservabilityMiddleware
 from app.schemas import ErrorResponse
 from app.services.qa_service import OfflineQAProvider
 
@@ -50,26 +51,21 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.qa_provider = OfflineQAProvider()
+app.add_middleware(RequestObservabilityMiddleware)
 
 
-@app.middleware("http")
-async def log_requests(request: Request, call_next):
-    response = await call_next(request)
-    logger.info(
-        "request method=%s path=%s status=%s",
-        request.method,
-        request.url.path,
-        response.status_code,
-    )
-    return response
+def request_id_for(request: Request) -> str:
+    return request.state.request_id
 
 
 @app.exception_handler(AppError)
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
-    del request
     return JSONResponse(
         status_code=exc.status_code,
-        content=ErrorResponse(detail=exc.detail).model_dump(),
+        content=ErrorResponse(
+            detail=exc.detail,
+            request_id=request_id_for(request),
+        ).model_dump(),
     )
 
 
@@ -78,10 +74,28 @@ async def validation_error_handler(
     request: Request,
     exc: RequestValidationError,
 ) -> JSONResponse:
-    del request, exc
+    del exc
     return JSONResponse(
         status_code=422,
-        content=ErrorResponse(detail="Invalid request").model_dump(),
+        content=ErrorResponse(
+            detail="Invalid request",
+            request_id=request_id_for(request),
+        ).model_dump(),
+    )
+
+
+@app.exception_handler(HTTPException)
+async def http_error_handler(
+    request: Request,
+    exc: HTTPException,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=ErrorResponse(
+            detail=str(exc.detail),
+            request_id=request_id_for(request),
+        ).model_dump(),
+        headers=exc.headers,
     )
 
 
@@ -90,11 +104,14 @@ async def unexpected_error_handler(
     request: Request,
     exc: Exception,
 ) -> JSONResponse:
-    del request, exc
+    del exc
     logger.exception("Unhandled application error")
     return JSONResponse(
         status_code=500,
-        content=ErrorResponse(detail="Internal server error").model_dump(),
+        content=ErrorResponse(
+            detail="Internal server error",
+            request_id=request_id_for(request),
+        ).model_dump(),
     )
 
 

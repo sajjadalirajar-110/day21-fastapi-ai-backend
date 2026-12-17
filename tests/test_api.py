@@ -132,7 +132,8 @@ def test_ask_rejects_invalid_question(
     )
 
     assert response.status_code == 422
-    assert response.json() == {"detail": "Invalid request"}
+    assert response.json()["detail"] == "Invalid request"
+    assert response.json()["request_id"]
 
 
 def test_service_failure_is_safe(
@@ -154,7 +155,8 @@ def test_service_failure_is_safe(
     )
 
     assert response.status_code == 503
-    assert response.json() == {"detail": "AI service unavailable"}
+    assert response.json()["detail"] == "AI service unavailable"
+    assert response.json()["request_id"]
     assert "sensitive" not in response.text
 
 
@@ -207,7 +209,8 @@ def test_history_limit_validation(
     )
 
     assert response.status_code == 422
-    assert response.json() == {"detail": "Invalid request"}
+    assert response.json()["detail"] == "Invalid request"
+    assert response.json()["request_id"]
 
 
 def test_history_is_scoped_to_current_user(client: TestClient) -> None:
@@ -304,5 +307,6 @@ def test_database_failure_is_safe(
     )
 
     assert response.status_code == 500
-    assert response.json() == {"detail": "Database unavailable"}
+    assert response.json()["detail"] == "Database unavailable"
+    assert response.json()["request_id"]
     assert "sensitive" not in response.text
